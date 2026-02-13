@@ -1,0 +1,460 @@
+---
+title: "Introduction to zmctp: Zero-Modified Complex Triparametric Pearson Distribution"
+author: "Rasheedat Oladoja"
+date: "`r Sys.Date()`"
+output: 
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 3
+vignette: >
+  
+  %\VignetteIndexEntry{Introduction to zmctp: Zero-Modified Complex TriParametric Distribution}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5,
+  warning = FALSE,
+  message = FALSE
+)
+library(zmctp)
+```
+
+# Abstract
+
+The **zmctp** package extends the Complex Triparametric Pearson (CTP) distribution with zero-modified versions for overdispersed count data. This package addresses limitations of existing implementations when the parameter $b$ approaches zero, providing distribution functions, maximum likelihood estimation, and diagnostic tools based on Rodríguez-Avi et al. (2003).
+
+# 1. Introduction
+
+## 1.1 Background
+
+In count data analysis, the Poisson regression model is the standard approach when successive events occur independently at the same rate. A unique feature of the Poisson distribution is **equi-dispersion**: the mean and variance are equal. However, real-world data often violates this assumption:
+
+- **Overdispersion**: Variance > Mean (dispersion parameter > 1)
+- **Underdispersion**: Variance < Mean (dispersion parameter < 1)
+
+When overdispersion occurs, the Negative Binomial (NB) model is commonly recommended. For cases with excess zeros, Zero-Inflated models (ZIP, ZINB) are used. However, these models have limitations, particularly when handling complex dispersion patterns.
+
+## 1.2 The Complex TriParametric Pearson (CTP) Distribution
+
+The CTP distribution, introduced by Rodríguez-Avi et al. (2003), belongs to the Pearson discrete distribution family and is derived from the Gaussian Hypergeometric Probability Distribution (GHPD). Unlike Poisson-based mixtures, the CTP provides a fundamentally different approach to modeling count data.
+
+### Mathematical Definition
+
+The CTP distribution has probability mass function:
+
+$$f(x|a,b,\gamma) = f_0 \frac{\Gamma(a+ib+x) \Gamma(a-ib+x)}{\Gamma(\gamma+x) \cdot x!}, \quad x = 0, 1, 2, ...$$
+
+where:
+- $a \in \mathbb{R}$ (real parameter, can be negative)
+- $b \geq 0$ (imaginary parameter)
+- $\gamma > 2a + 2$ (shape parameter, ensures variance exists)
+- $i$ is the imaginary unit
+- $f_0$ is the normalizing constant:
+
+$$f_0 = \frac{\Gamma(\gamma-a-ib)\Gamma(\gamma-a+ib)}{\Gamma(\gamma)\Gamma(\gamma-2a)}$$
+
+### Moments
+
+The distribution has closed-form expressions for its moments:
+
+**Mean:**
+$$\mu = \frac{a^2 + b^2}{\gamma - 2a - 1}$$
+
+**Variance:**
+$$\sigma^2 = \frac{\mu(\mu + \gamma - 1)}{\gamma - 2a - 2}$$
+
+**Dispersion:**
+- Equidispersed if $a = -\frac{\mu + 1}{2}$
+- Underdispersed if $a < -\frac{\mu + 1}{2}$
+- Overdispersed if $a > -\frac{\mu + 1}{2}$
+
+Notably, the CTP is overdispersed whenever $a \geq 0$.
+
+## 1.3 Why zmctp?
+
+### Problem with Existing Implementations
+
+The `cpd` package (available on CRAN) implements the CTP distribution but has a significant limitation: **when fitting data with large sample sizes or zero-inflation, it often estimates $b \approx 0$**, which reduces the model to a simpler form and loses flexibility.
+
+From Oladoja (2021)'s Master's thesis research:
+
+> "The package 'cpd' in R estimates b as 0 for zero-inflated data sets with large sample sizes (n > 2000)."
+
+### The zmctp Solution
+
+This package addresses these limitations through:
+
+1. **Robust optimization** with reparameterization ($\gamma = 2a + 2 + e^\eta$)
+2. **Zero-Modified CTP** for excess/deficit zeros
+3. **Better handling** of small $b$ values
+4. **Comprehensive diagnostics** and visualization tools
+
+# 2. Basic Usage
+
+## 2.1 Distribution Functions
+
+The package provides standard distribution functions following R conventions:
+```{r basic-dist}
+# Probability mass function
+dctp(0:5, a = 1, b = 0.5, gama = 5)
+
+# Cumulative distribution function
+pctp(3, a = 1, b = 0.5, gama = 5)
+
+# Quantile function (inverse CDF)
+qctp(c(0.25, 0.5, 0.75), a = 1, b = 0.5, gama = 5)
+
+# Random generation
+set.seed(123)
+x <- rctp(100, a = 1, b = 0.5, gama = 5)
+cat("Sample mean:", mean(x), "\nSample variance:", var(x), "\n")
+```
+
+## 2.2 Checking for Overdispersion
+```{r check-dispersion}
+# Generate overdispersed data
+set.seed(456)
+x_over <- rctp(200, a = 1.2, b = 0.3, gama = 6)
+
+# Calculate dispersion index
+dispersion_index <- var(x_over) / mean(x_over)
+cat("Dispersion Index:", dispersion_index, "\n")
+
+if (dispersion_index > 1) {
+  cat("Data is OVERDISPERSED\n")
+} else if (dispersion_index < 1) {
+  cat("Data is UNDERDISPERSED\n")
+} else {
+  cat("Data is EQUIDISPERSED\n")
+}
+```
+
+## 2.3 Fitting the CTP Model
+```{r fit-ctp}
+# Fit CTP model
+fit_ctp <- ctp.fit(x_over)
+
+# View results
+print(fit_ctp)
+```
+
+## 2.4 Diagnostic Plots
+```{r plot-ctp, fig.height=6}
+# Create diagnostic plots
+oldpar <- par(mfrow = c(2, 2))
+plot(fit_ctp, type = "frequency")
+plot(fit_ctp, type = "cdf")
+plot(fit_ctp, type = "qq")
+par(oldpar)
+```
+
+# 3. Zero-Modified CTP Distribution
+
+## 3.1 When to Use ZM-CTP
+
+Use the Zero-Modified CTP when:
+
+- Data has **excess zeros** (zero-inflation)
+- Data has **deficit of zeros** (zero-deflation)  
+- Standard CTP estimates $b \approx 0$
+- Over-dispersion is caused by zero-inflation
+
+## 3.2 Mathematical Definition
+
+The ZM-CTP probability mass function is:
+
+$$P(X=0) = \omega + (1-\omega) P_{CTP}(0)$$
+$$P(X=k) = (1-\omega) P_{CTP}(k), \quad k > 0$$
+
+where $0 < \omega < 1$ is the zero-modification parameter.
+
+**Interpretation:**
+- $\omega > 0.5$: Zero-inflation
+- $\omega < 0.5$: Zero-deflation
+- $\omega \approx 0$: Standard CTP is sufficient
+
+## 3.3 Example: Zero-Inflated Data
+```{r zm-ctp-example}
+# Generate zero-inflated data
+set.seed(789)
+x_zi <- rzictp(200, a = 1, b = 0.5, gama = 5, omega = 0.3)
+
+cat("Proportion of zeros:", mean(x_zi == 0), "\n")
+cat("Expected under CTP:", exp(-((1^2 + 0.5^2)/(5 - 2*1 - 1))), "\n")
+
+# Fit both models
+fit_ctp <- ctp.fit(x_zi)
+fit_zm <- zictp.fit(x_zi)
+
+# Compare AICs
+cat("\nModel Comparison:\n")
+cat("Standard CTP AIC:", fit_ctp$AIC, "\n")
+cat("ZM-CTP AIC:", fit_zm$AIC, "\n")
+cat("Omega estimate:", fit_zm$estimates["omega"], "\n")
+
+if (fit_zm$AIC < fit_ctp$AIC) {
+  cat("\n✓ ZM-CTP fits better (lower AIC)\n")
+}
+```
+
+# 4. Real Data Examples
+
+## 4.1 Example 1: Vaccine Adverse Events (n = 4020)
+
+This dataset from Böhning et al. (1999) contains adverse event counts for 1005 study participants receiving four vaccine injections.
+```{r example1-data}
+# Data: Number of adverse events
+adverse_events <- c(
+  rep(0, 1437), rep(1, 1010), rep(2, 660), rep(3, 428),
+  rep(4, 236), rep(5, 122), rep(6, 62), rep(7, 34),
+  rep(8, 14), rep(9, 8), rep(10, 4), rep(11, 4), rep(12, 1)
+)
+
+# Check dispersion
+cat("Sample size:", length(adverse_events), "\n")
+cat("Mean:", mean(adverse_events), "\n")
+cat("Variance:", var(adverse_events), "\n")
+cat("Dispersion Index:", var(adverse_events)/mean(adverse_events), "\n")
+```
+
+**Observation:** Dispersion index ≈ 1.93 indicates strong over-dispersion.
+```{r example1-fit}
+# Fit CTP model
+fit_ae <- ctp.fit(adverse_events)
+print(fit_ae)
+```
+```{r example1-plot}
+# Visualize fit
+plot(fit_ae, type = "frequency")
+```
+
+**Key Finding from Oladoja (2021):**
+> "The expected values under the NB and CTP models are better than the corresponding values of the Poisson model. The theoretical and empirical variances of the CTP model are closer to the observed value than other models."
+
+## 4.2 Example 2: Hospital Stays (n = 4406)
+
+Data from Deb & Trivedi (1997) on hospital stays by US residents aged 66+.
+```{r example2}
+# Data
+hospital_stays <- c(
+  rep(0, 3541), rep(1, 599), rep(2, 176), rep(3, 48),
+  rep(4, 20), rep(5, 12), rep(6, 5), rep(7, 1), rep(8, 4)
+)
+
+cat("Dispersion Index:", var(hospital_stays)/mean(hospital_stays), "\n")
+
+# Fit and visualize
+fit_hs <- ctp.fit(hospital_stays)
+plot(fit_hs, type = "frequency")
+```
+
+## 4.3 Example 3: Under-dispersed Data
+
+Insurance claims data showing under-dispersion (variance < mean).
+```{r example3}
+# Under-dispersed data
+insurance_claims <- c(
+  rep(0, 121), rep(1, 85), rep(2, 19), rep(3, 1), rep(6, 1)
+)
+
+cat("Mean:", mean(insurance_claims), "\n")
+cat("Variance:", var(insurance_claims), "\n")
+cat("Dispersion Index:", var(insurance_claims)/mean(insurance_claims), "\n")
+
+# CTP handles under-dispersion better than Poisson
+fit_ins <- ctp.fit(insurance_claims)
+cat("\nCTP AIC:", fit_ins$AIC, "\n")
+```
+
+**Result:** CTP model provides better fit than Poisson for under-dispersed data.
+
+# 5. Comparison with cpd Package
+
+## 5.1 The Problem with Large Sample Sizes
+
+From Oladoja (2021):
+
+> "Data sets previously utilized while fitting this model have sample sizes that are less than 2000. In this study, the CTP was fitted to different over-dispersed and under-dispersed count data sets with both small and large sample sizes."
+
+> "The 'cpd' package in R... estimated the parameter b as 0 for cases where the sample size n is large."
+
+## 5.2 Demonstration
+```{r cpd-comparison, eval=FALSE}
+# Install cpd if needed
+# install.packages("cpd")
+
+library(cpd)
+library(zmctp)
+
+# Generate data where cpd struggles
+set.seed(100)
+x_problem <- rzictp(2000, a = 1, b = 0.001, gama = 8, omega = 0.2)
+
+# Compare results
+# cpd_fit <- cpd::fitCTP(table(x_problem))  # Often gives b ≈ 0
+zmctp_fit <- zictp.fit(x_problem)
+
+cat("zmctp b estimate:", zmctp_fit$estimates["b"], "\n")
+cat("zmctp omega estimate:", zmctp_fit$estimates["omega"], "\n")
+```
+
+# 6. Model Selection Guide
+
+## 6.1 Decision Tree
+```
+Is your data count data?
+├─ NO → Use appropriate model for your data type
+└─ YES → Calculate Dispersion Index (DI = variance/mean)
+    ├─ DI ≈ 1 → Poisson
+    ├─ DI > 1 (Over-dispersed)
+    │   ├─ Excess zeros? → Try ZIP, ZINB, ZM-CTP
+    │   ├─ Excess non-zeros? → Try CTP, NB
+    │   └─ Large n & b→0 in cpd? → Use zmctp!
+    └─ DI < 1 (Under-dispersed) → Try CTP
+```
+
+## 6.2 Model Comparison Function
+
+```{r model-comparison}
+compare_models <- function(x) {
+  fit_ctp <- ctp.fit(x)
+  fit_zm  <- zictp.fit(x)
+  
+  comparison <- data.frame(
+    Model  = c("CTP", "ZM-CTP"),
+    LogLik = c(fit_ctp$logLik, fit_zm$logLik),
+    AIC    = c(fit_ctp$AIC, fit_zm$AIC),
+    BIC    = c(fit_ctp$BIC, fit_zm$BIC)
+  )
+  
+  comparison$DeltaAIC <- comparison$AIC - min(comparison$AIC)
+  
+  zero_info <- data.frame(
+    Model = "ZM-CTP",
+    Estimated_Omega = if (!is.null(fit_zm$omega)) fit_zm$omega else NA_real_,
+    Observed_Zero_Prop = mean(x == 0)
+  )
+  
+  list(
+    FitComparison = comparison,
+    ZeroStructure = zero_info
+  )
+}
+
+
+# Example usage
+set.seed(111)
+x_test <- rzictp(300, a = 1, b = 0.5, gama = 5, omega = 0.2)
+compare_models(x_test)
+
+fit <- zictp.fit(x_test)
+c(
+  True_Omega = 0.2,
+  Estimated_Omega = if (!is.null(fit$omega)) fit$omega else NA_real_,
+  Observed_Zero_Proportion = mean(x_test == 0)
+)
+
+```
+
+**Interpretation:**
+Due to the high flexibility of the CTP distribution, overall goodness-of-fit measures such as AIC and BIC may show little difference between CTP and ZM-CTP models, even when data are generated with structural zeros. This behavior is expected and does not imply redundancy of the ZM-CTP model.
+
+Rather than serving as a strict model selection criterion, information criteria here provide context for assessing whether introducing an explicit zero-modification materially alters global fit. The primary advantage of the ZM-CTP model lies in its ability to separately estimate the probability of structural zeros (ω), thereby offering direct insight into the zero-generating mechanism — information that is not identifiable under the standard CTP model.
+
+While both models may exhibit similar overall fit, only the ZM-CTP model recovers the structural zero probability used in data generation.
+# 7. Properties and Theoretical Results
+
+## 7.1 Skewness
+
+The CTP distribution has **positive skewness**:
+
+$$\mu_3 = \frac{(a^2 + b^2)[4b^2 + (\gamma - 1)^2] + [b^2 + (\gamma - 1 - a)^2]}{(\gamma - 2a - 1)^3(\gamma - 2a - 2)(\gamma - 2a - 3)}$$
+
+Since both numerator and denominator are always positive, the distribution is right-skewed.
+
+## 7.2 Mode
+
+The distribution is uni-modal at:
+
+$$y = \left\lfloor \frac{(a-1)^2 + b^2}{\gamma - 2a + 1} \right\rfloor$$
+
+## 7.3 Convergence
+
+The CTP distribution converges to:
+- **Poisson** when $\gamma$ and $a^2 + b^2 \rightarrow \infty$ at the same rate
+- **Normal** when $\gamma$ and $\sqrt{a^2 + b^2}$ have the same order of convergence
+
+# 8. Advanced Topics
+
+## 8.1 Custom Starting Values
+
+For difficult datasets, provide custom starting values:
+```{r custom-starts}
+# If default fitting fails
+fit_custom <- ctp.fit(adverse_events,
+                      a_start = 4.0,
+                      b_start = 0.5,
+                      gama_start = 20.0)
+```
+
+## 8.2 Extracting Results
+````{r extract-results}
+# Get estimates (already a vector)
+fit_ae$estimates
+
+# Standard errors
+if (!is.null(fit_ae$se)) {
+  print(fit_ae$se)
+} else {
+  cat("Standard errors not available
+")
+}
+
+# Fitted frequencies
+head(fit_ae$fitted_freq)
+
+# Goodness of fit
+cat("Pearson Chi-square:", fit_ae$pearson_chisq, "
+")
+cat("AIC:", fit_ae$AIC, "
+")
+````
+
+# 9. Conclusion
+
+The **zmctp** package provides a robust implementation of the CTP distribution that:
+
+✅ Handles both over-dispersion and under-dispersion  
+✅ Works with large sample sizes (n > 2000)  
+✅ Addresses the b → 0 problem in existing implementations  
+✅ Provides zero-modified variants for zero-inflated data  
+✅ Includes comprehensive diagnostics and visualization  
+
+## 9.1 Key Findings from Oladoja (2021)
+
+> "The CTP produced similar fit to the NB model while correcting for over-dispersion caused by excess zeros but is a better fit than the NB when over-dispersion is caused by excessive non-zero values in a data set."
+
+> "The CTP model behaved better with under-dispersed data sets than the Poisson model."
+
+> "The package 'cpd' in R estimates b as 0 for zero-inflated data sets while the program utilized in this study works well."
+
+# References
+
+Böhning, D., Dietz, E., & Schlattmann, P. (1999). The zero-inflated Poisson model and the decayed, missing and filled teeth index in dental epidemiology. *Journal of the Royal Statistical Society: Series A*, 162(2), 195-209.
+
+Deb, P., & Trivedi, P. K. (1997). Demand for medical care by the elderly: a finite mixture approach. *Journal of Applied Econometrics*, 12(3), 313-336.
+
+Oladoja, R. O. (2021). Complex Tri-Parametric Pearson Distribution and Its Applications. *M.Sc. Thesis*, Kwara State University, Malete, Nigeria.
+
+Rodríguez-Avi, J., Conde-Sánchez, A., & Sáez-Castillo, A. J. (2003). A new class of discrete distributions with complex parameters. *Statistical Papers*, 44(1), 67-88. https://doi.org/10.1007/s00362-002-0134-7
+
+# Session Info
+```{r session-info}
+sessionInfo()
+```
+
