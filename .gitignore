@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /doc/
 /Meta/
 .Rproj.user
@@ -6,3 +7,11 @@
 .httr-oauth
 .DS_Store
 .quarto
+=======
+.Rproj.user
+.Rhistory
+.RData
+.httr-oauth
+.DS_Store
+.quarto
+>>>>>>> 94769e83778e43540550a396a4b55d9f63460fde

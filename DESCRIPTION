@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 Package: zmctp
 Type: Package
 Title: Zero-Modified Complex Triparametric Pearson Distribution for
@@ -29,3 +30,37 @@ Packaged: 2026-01-22 18:51:31 UTC; kemmi
 Author: Rasheedat Oladoja [aut, cre] (ORCID:
     <https://orcid.org/0009-0001-5883-8039>)
 Maintainer: Rasheedat Oladoja <roladoja@ttu.edu>
+=======
+Package: zmctp
+Type: Package
+Title: Zero-Modified Complex Triparametric Pearson Distribution for Overdispersed Count Data
+Version: 0.1.0
+Authors@R: c(
+    person("Rasheedat", "Oladoja",
+           email = "roladoja@ttu.edu",
+           role = c("aut", "cre"),
+           comment = c(ORCID = "0009-0001-5883-8039"))
+    )
+Description: Extends the Complex Triparametric Pearson (CTP) distribution
+    with zero-modified versions for overdispersed count data. Addresses
+    limitations of existing implementations when the parameter b approaches zero.
+    Provides distribution functions, maximum likelihood estimation, and
+    diagnostic tools. Based on Rodriguez-Avi et al. (2003)
+    <doi:10.1007/s00362-002-0134-7>.
+License: GPL-3
+Encoding: UTF-8
+LazyData: true
+Depends: R (>= 3.5.0)
+Imports:
+    pracma,
+    stats,
+    graphics,
+Suggests:
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
+RoxygenNote: 7.3.3
+URL: https://github.com/roladoja/zmctp
+BugReports: https://github.com/roladoja/zmctp/issues
+>>>>>>> 94769e83778e43540550a396a4b55d9f63460fde
