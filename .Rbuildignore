@@ -1,12 +1,1 @@
-<<<<<<< HEAD
-^.*\.Rproj$
-^\.Rproj\.user$
-^doc$
-^Meta$
 ^cran-comments\.md$
-=======
-^.*\.Rproj$
-^\.Rproj\.user$
-^\.RData$
-^\.Rhistory$
->>>>>>> 94769e83778e43540550a396a4b55d9f63460fde
